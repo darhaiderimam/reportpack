@@ -15,6 +15,8 @@ from app.paths import EXAMPLES_DIR, STATIC_DIR, TEMPLATES_DIR
 from app.report import formatters as fmt
 from app.report.service import ReportService
 from app.report.targets import Targets
+from app.report_store import get as get_report
+from app.report_store import save as save_report
 
 service = ReportService()
 templates = Jinja2Templates(directory=str(TEMPLATES_DIR))
@@ -105,9 +107,10 @@ async def web_report(
         period = (period_label or "").strip() or "Reporting period"
         pack = service.from_bytes(data, targets, client, period)
 
-        request.session["last_markdown"] = pack["markdown"]
-        request.session["last_html"] = pack["html"]
-        request.session["last_client"] = client
+        # Full Markdown/HTML exceed cookie size limits — store server-side, keep token only.
+        request.session["report_token"] = save_report(
+            pack["markdown"], pack["html"], client
+        )
 
         return templates.TemplateResponse(
             request,
@@ -125,15 +128,15 @@ async def web_report(
 
 @app.get("/download/markdown", include_in_schema=False)
 async def download_markdown(request: Request) -> Response:
-    md = request.session.get("last_markdown")
-    client = _sanitize_filename(str(request.session.get("last_client") or "report"))
-    if not isinstance(md, str) or not md:
+    stored = get_report(request.session.get("report_token"))
+    if not stored or not isinstance(stored.get("markdown"), str) or not stored["markdown"]:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail="No report available to download. Generate one first.",
         )
+    client = _sanitize_filename(str(stored.get("client") or "report"))
     return Response(
-        content=md,
+        content=stored["markdown"],
         media_type="text/markdown; charset=utf-8",
         headers={"Content-Disposition": f'attachment; filename="{client}-report.md"'},
     )
@@ -141,7 +144,8 @@ async def download_markdown(request: Request) -> Response:
 
 @app.get("/report/print", response_class=HTMLResponse, include_in_schema=False)
 async def print_report(request: Request) -> HTMLResponse:
-    html = request.session.get("last_html")
+    stored = get_report(request.session.get("report_token"))
+    html = stored.get("html") if stored else None
     if not isinstance(html, str) or not html:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
