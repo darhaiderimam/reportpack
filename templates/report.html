@@ -1,0 +1,178 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{{ report.client_label }} — Performance Report</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,550;9..144,600&family=IBM+Plex+Mono:wght@500&family=Source+Sans+3:wght@400;600&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --ink: #1a2332;
+      --muted: #5c6b7a;
+      --accent: #0f6e56;
+      --line: #d8d0c4;
+      --paper: #fbf9f5;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: "Source Sans 3", "Segoe UI", sans-serif;
+      color: var(--ink);
+      background: var(--paper);
+      line-height: 1.5;
+    }
+    .sheet {
+      width: min(960px, calc(100% - 2rem));
+      margin: 2rem auto;
+      background: #fff;
+      border: 1px solid var(--line);
+      padding: 2rem;
+    }
+    h1 {
+      font-family: "Fraunces", Georgia, serif;
+      font-size: 1.9rem;
+      margin: 0 0 0.35rem;
+      letter-spacing: -0.02em;
+    }
+    .meta { color: var(--muted); margin: 0 0 1.5rem; }
+    h2 {
+      font-family: "Fraunces", Georgia, serif;
+      font-size: 1.2rem;
+      margin: 1.75rem 0 0.75rem;
+      color: var(--accent);
+    }
+    .kpis {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
+      gap: 0.6rem;
+    }
+    .kpi {
+      border: 1px solid var(--line);
+      padding: 0.7rem 0.8rem;
+    }
+    .kpi .l { font-size: 0.72rem; text-transform: uppercase; letter-spacing: 0.04em; color: var(--muted); }
+    .kpi .v { font-family: "IBM Plex Mono", monospace; font-weight: 600; margin-top: 0.15rem; }
+    table { width: 100%; border-collapse: collapse; font-size: 0.9rem; }
+    th, td { padding: 0.55rem 0.6rem; border-bottom: 1px solid var(--line); text-align: left; }
+    th { background: #f3f0ea; font-size: 0.75rem; text-transform: uppercase; color: var(--muted); }
+    .num { text-align: right; font-family: "IBM Plex Mono", monospace; }
+    .flag { padding: 0.45rem 0.6rem; border: 1px solid var(--line); margin: 0 0 0.4rem; }
+    .flag.warn { background: #ffedd5; }
+    .flag.ok { background: #dcfce7; }
+    footer { margin-top: 2rem; color: var(--muted); font-size: 0.85rem; border-top: 1px solid var(--line); padding-top: 0.75rem; }
+    .no-print { margin-bottom: 1rem; }
+    @media print {
+      body { background: #fff; }
+      .sheet { border: none; margin: 0; width: 100%; padding: 0; }
+      .no-print { display: none !important; }
+    }
+  </style>
+</head>
+<body>
+  <article class="sheet">
+    <div class="no-print">
+      <button type="button" onclick="window.print()">Print / Save PDF</button>
+    </div>
+    <h1>{{ report.client_label }} — Performance Report</h1>
+    <p class="meta">
+      {{ report.period_label }}
+      · Generated {{ report.generated_at }}
+      · {{ report.campaign_count }} campaigns
+    </p>
+
+    <h2>Period totals</h2>
+    {% set t = report.totals %}
+    <div class="kpis">
+      {% for label, value in [
+        ('Spend', money(t.spend)),
+        ('Impressions', as_int(t.impressions)),
+        ('Clicks', as_int(t.clicks)),
+        ('Conversions', num(t.conversions)),
+        ('Revenue', money(t.revenue)),
+        ('CTR', pct(t.ctr)),
+        ('CPC', money(t.cpc)),
+        ('CPA', money(t.cpa)),
+        ('ROAS', roas(t.roas)),
+      ] %}
+        <div class="kpi">
+          <div class="l">{{ label }}</div>
+          <div class="v">{{ value }}</div>
+        </div>
+      {% endfor %}
+    </div>
+
+    {% if report.targets.target_cpa is not none or report.targets.target_roas is not none %}
+      <h2>Targets</h2>
+      <p class="meta">
+        {% if report.targets.target_cpa is not none %}
+          Target CPA {{ money(report.targets.target_cpa) }}
+        {% endif %}
+        {% if report.targets.target_roas is not none %}
+          · Target ROAS {{ roas(report.targets.target_roas) }}
+        {% endif %}
+      </p>
+    {% endif %}
+
+    {% if report.flags %}
+      <h2>Target flags</h2>
+      {% for flag in report.flags %}
+        {% set warn = flag.type in ['over_cpa', 'under_roas'] %}
+        <div class="flag {{ 'warn' if warn else 'ok' }}">
+          <strong>{{ flag.campaign }}</strong>
+          — {{ flag.message }}
+        </div>
+      {% endfor %}
+    {% endif %}
+
+    {% macro campaign_table(campaigns) -%}
+      {% if not campaigns %}
+        <p class="meta">No campaigns to display.</p>
+      {% else %}
+        <table>
+          <thead>
+            <tr>
+              <th>Campaign</th>
+              <th class="num">Spend</th>
+              <th class="num">Clicks</th>
+              <th class="num">Conv.</th>
+              <th class="num">Revenue</th>
+              <th class="num">CTR</th>
+              <th class="num">CPA</th>
+              <th class="num">ROAS</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for c in campaigns %}
+              <tr>
+                <td>{{ c.campaign }}</td>
+                <td class="num">{{ money(c.spend) }}</td>
+                <td class="num">{{ as_int(c.clicks) }}</td>
+                <td class="num">{{ num(c.conversions) }}</td>
+                <td class="num">{{ money(c.revenue) }}</td>
+                <td class="num">{{ pct(c.ctr) }}</td>
+                <td class="num">{{ money(c.cpa) }}</td>
+                <td class="num">{{ roas(c.roas) }}</td>
+              </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      {% endif %}
+    {%- endmacro %}
+
+    <h2>Top campaigns (by ROAS)</h2>
+    {{ campaign_table(report.top_campaigns) }}
+
+    <h2>Bottom campaigns (by ROAS)</h2>
+    {{ campaign_table(report.bottom_campaigns) }}
+
+    <h2>All campaigns</h2>
+    {{ campaign_table(report.campaigns) }}
+
+    <footer>
+      Packaged by ReportPack. Print this page (Ctrl/Cmd+P) and choose “Save as PDF” if you need a PDF deliverable.
+    </footer>
+  </article>
+</body>
+</html>

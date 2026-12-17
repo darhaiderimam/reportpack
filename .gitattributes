@@ -1,0 +1,4 @@
+*.php linguist-detectable=false
+*.php linguist-vendored
+vendor/** linguist-vendored
+composer.lock linguist-generated

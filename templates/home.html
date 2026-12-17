@@ -1,0 +1,146 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>ReportPack — Agency client reporting</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,600&family=IBM+Plex+Mono:wght@500;600&family=Source+Sans+3:wght@400;600&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/static/app.css">
+</head>
+<body>
+  <div class="wrap">
+    <header class="site-header">
+      <h1 class="brand">Report<span>Pack</span></h1>
+      <p class="tag">CSV in → Markdown / HTML summary out</p>
+    </header>
+
+    <section class="hero no-print">
+      <h2>Package client performance without the spreadsheet scramble.</h2>
+      <p>Upload a Meta or Google-style export, set optional CPA / ROAS targets, and download a clean agency report.</p>
+    </section>
+
+    <section class="panel no-print">
+      <h3>Build a report</h3>
+      {% if error %}
+        <div class="alert" role="alert">{{ error }}</div>
+      {% endif %}
+      <form class="grid" action="/report" method="post" enctype="multipart/form-data">
+        <div class="field">
+          <label for="client_label">Client name</label>
+          <input type="text" id="client_label" name="client_label" placeholder="Acme Co" value="Acme Co">
+        </div>
+        <div class="field">
+          <label for="period_label">Period label</label>
+          <input type="text" id="period_label" name="period_label" placeholder="Nov 1–30, 2026" value="Nov 1–30, 2026">
+        </div>
+        <div class="field">
+          <label for="target_cpa">Target CPA (optional)</label>
+          <input type="number" id="target_cpa" name="target_cpa" step="0.01" min="0" placeholder="45.00">
+        </div>
+        <div class="field">
+          <label for="target_roas">Target ROAS (optional)</label>
+          <input type="number" id="target_roas" name="target_roas" step="0.01" min="0" placeholder="2.50">
+        </div>
+        <div class="field full">
+          <label for="csv">Performance CSV</label>
+          <input type="file" id="csv" name="csv" accept=".csv,text/csv" required>
+        </div>
+        <div class="actions">
+          <button type="submit">Generate report</button>
+          <a class="btn secondary" href="/examples/sample_meta_export.csv" download>Sample CSV</a>
+        </div>
+      </form>
+    </section>
+
+    {% if result and result.report %}
+      {% set report = result.report %}
+      <section class="panel" id="results">
+        <h3>{{ report.client_label }} — {{ report.period_label }}</h3>
+        <p class="tag">Generated {{ report.generated_at }} · {{ report.campaign_count }} campaigns</p>
+
+        <div class="kpis">
+          {% set t = report.totals %}
+          {% for label, value in [
+            ('Spend', money(t.spend)),
+            ('CTR', pct(t.ctr)),
+            ('CPC', money(t.cpc)),
+            ('CPA', money(t.cpa)),
+            ('ROAS', roas(t.roas)),
+            ('Revenue', money(t.revenue)),
+          ] %}
+            <div class="kpi">
+              <div class="label">{{ label }}</div>
+              <div class="value">{{ value }}</div>
+            </div>
+          {% endfor %}
+        </div>
+
+        <div class="actions no-print" style="margin-bottom:1.25rem">
+          <a class="btn" href="/download/markdown">Download Markdown</a>
+          <a class="btn secondary" href="/report/print" target="_blank" rel="noopener">Open printable HTML</a>
+          <button type="button" class="secondary" onclick="window.print()">Print / Save PDF</button>
+        </div>
+
+        {% if report.flags %}
+          <h3>Target flags</h3>
+          <ul class="flags">
+            {% for flag in report.flags %}
+              {% set warn = flag.type in ['over_cpa', 'under_roas'] %}
+              <li class="{{ 'warn' if warn else 'ok' }}">
+                <strong>{{ flag.campaign }}</strong>
+                — {{ flag.message }}
+              </li>
+            {% endfor %}
+          </ul>
+        {% endif %}
+
+        <h3>All campaigns</h3>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Campaign</th>
+                <th class="num">Spend</th>
+                <th class="num">Impr.</th>
+                <th class="num">Clicks</th>
+                <th class="num">Conv.</th>
+                <th class="num">Revenue</th>
+                <th class="num">CTR</th>
+                <th class="num">CPC</th>
+                <th class="num">CPA</th>
+                <th class="num">ROAS</th>
+              </tr>
+            </thead>
+            <tbody>
+              {% for c in report.campaigns %}
+                <tr>
+                  <td>{{ c.campaign }}</td>
+                  <td class="num">{{ money(c.spend) }}</td>
+                  <td class="num">{{ as_int(c.impressions) }}</td>
+                  <td class="num">{{ as_int(c.clicks) }}</td>
+                  <td class="num">{{ num(c.conversions) }}</td>
+                  <td class="num">{{ money(c.revenue) }}</td>
+                  <td class="num">{{ pct(c.ctr) }}</td>
+                  <td class="num">{{ money(c.cpc) }}</td>
+                  <td class="num">{{ money(c.cpa) }}</td>
+                  <td class="num">{{ roas(c.roas) }}</td>
+                </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+
+        <h3 style="margin-top:1.5rem">Markdown preview</h3>
+        <pre class="preview">{{ result.markdown }}</pre>
+      </section>
+    {% endif %}
+
+    <footer class="site-footer">
+      <p>ReportPack · Python / FastAPI · MIT · <a href="https://github.com/darhaiderimam/reportpack">darhaiderimam/reportpack</a></p>
+      <p>Need a PDF? Open the HTML report and use your browser’s Print → Save as PDF.</p>
+    </footer>
+  </div>
+</body>
+</html>
