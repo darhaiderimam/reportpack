@@ -33,6 +33,10 @@ Upload a Meta or Google Ads–style performance export, compute period KPIs and 
 
 Port: **8095**
 
+## Deploy on Vercel
+
+Import this GitHub repo in Vercel. Framework: **FastAPI** (auto-detected from `app/main.py`). No build command needed. CSV uploads are subject to Vercel’s request body size limit.
+
 ## Quick start (Docker)
 
 ```bash

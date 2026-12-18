@@ -78,10 +78,27 @@
         </div>
 
         <div class="actions no-print" style="margin-bottom:1.25rem">
-          <a class="btn" href="/download/markdown">Download Markdown</a>
-          <a class="btn secondary" href="/report/print" target="_blank" rel="noopener">Open printable HTML</a>
+          <a class="btn" id="download-md" href="/download/markdown" download="report.md">Download Markdown</a>
+          <a class="btn secondary" id="open-print" href="/report/print" target="_blank" rel="noopener">Open printable HTML</a>
           <button type="button" class="secondary" onclick="window.print()">Print / Save PDF</button>
         </div>
+        <script>
+          (function () {
+            var md = {{ result.markdown | tojson }};
+            var html = {{ result.html | tojson }};
+            var name = {{ (report.client_label or "report") | tojson }};
+            var safe = String(name).replace(/[^a-zA-Z0-9_-]+/g, "-").replace(/^-+|-+$/g, "") || "report";
+            var mdLink = document.getElementById("download-md");
+            var printLink = document.getElementById("open-print");
+            if (mdLink && md) {
+              mdLink.href = URL.createObjectURL(new Blob([md], { type: "text/markdown;charset=utf-8" }));
+              mdLink.setAttribute("download", safe + "-report.md");
+            }
+            if (printLink && html) {
+              printLink.href = URL.createObjectURL(new Blob([html], { type: "text/html;charset=utf-8" }));
+            }
+          })();
+        </script>
 
         {% if report.flags %}
           <h3>Target flags</h3>
