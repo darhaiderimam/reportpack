@@ -5,12 +5,19 @@
 [![FastAPI](https://img.shields.io/badge/FastAPI-0.115+-009688?logo=fastapi&logoColor=white)](https://fastapi.tiangolo.com/)
 [![Docker](https://img.shields.io/badge/Docker-Compose-2496ED?logo=docker&logoColor=white)](https://docs.docker.com/compose/)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
+[![Live Demo](https://img.shields.io/badge/Live_Demo-Vercel-black?logo=vercel&logoColor=white)](https://reportpack.vercel.app/)
 
 Agency client reporting — **CSV in → packaged Markdown / HTML summary out**. Python + FastAPI.
 
 Upload a Meta or Google Ads–style performance export, compute period KPIs and campaign rankings, optionally flag results against target CPA / ROAS, then download a Markdown brief or print the HTML page.
 
 > **PDF:** ReportPack ships printable HTML (no PDF library). Open the HTML report and use your browser’s **Print → Save as PDF**.
+
+## Live demo
+
+**https://reportpack.vercel.app/**
+
+![ReportPack screenshot](docs/screenshot.png)
 
 ## Features
 
